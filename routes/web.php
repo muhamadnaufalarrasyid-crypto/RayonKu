@@ -62,6 +62,7 @@ Route::middleware(['auth', 'role:admin,pembimbing'])->group(function () {
     Route::post('/kegiatan/eskul/master', [EskulSeniController::class, 'storeEskulMaster'])->name('kegiatan.eskul.master');
     Route::post('/kegiatan/seni/master', [EskulSeniController::class, 'storeSeniMaster'])->name('kegiatan.seni.master');
     Route::delete('/kegiatan/eskul/presensi/{presensi}', [EskulSeniController::class, 'destroyEskulPresensi'])->name('kegiatan.eskul.destroy');
+Route::get('/kegiatan/eskul/presensi/{presensi}/pdf', [EskulSeniController::class, 'downloadEskulAbsencePdf'])->name('kegiatan.eskul.pdf');
     Route::delete('/kegiatan/seni/presensi/{presensi}', [EskulSeniController::class, 'destroySeniPresensi'])->name('kegiatan.seni.destroy');
 
     // Phase 7 Story: Rekap Laporan Orang Tua (PDF & WhatsApp/Email)

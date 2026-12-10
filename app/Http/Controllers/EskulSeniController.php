@@ -9,11 +9,13 @@ use App\Models\SeniBudaya;
 use App\Models\SeniBudayaPresentase;
 use App\Models\Siswa;
 use App\Services\PerkembanganCalculatorService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 class EskulSeniController extends Controller
 {
@@ -47,6 +49,26 @@ class EskulSeniController extends Controller
             ->paginate(10, ['*'], 'eskul_page')
             ->withQueryString();
 
+        $rekapKetidakhadiranEskul = EskulPresentase::query()
+            ->with('siswa.rayon')
+            ->selectRaw("siswa_id,
+                SUM(CASE WHEN status = 'Izin' THEN 1 ELSE 0 END) as total_izin,
+                SUM(CASE WHEN status = 'Sakit' THEN 1 ELSE 0 END) as total_sakit,
+                SUM(CASE WHEN status = 'Alpa' THEN 1 ELSE 0 END) as total_alpa,
+                COUNT(*) as total_tidak_hadir")
+            ->where('status', '!=', 'Hadir')
+            ->whereHas('siswa', function ($q) use ($rayonIds, $selectedRayonId) {
+                if (is_array($rayonIds)) {
+                    $q->whereIn('rayon_id', $rayonIds);
+                }
+                if ($selectedRayonId) {
+                    $q->where('rayon_id', $selectedRayonId);
+                }
+            })
+            ->groupBy('siswa_id')
+            ->orderByDesc('total_tidak_hadir')
+            ->get();
+
         $riwayatSeni = SeniBudayaPresentase::query()
             ->with(['siswa.rayon', 'seni'])
             ->whereHas('siswa', function ($q) use ($rayonIds) {
@@ -68,6 +90,7 @@ class EskulSeniController extends Controller
             'eskuls',
             'senis',
             'riwayatEskul',
+            'rekapKetidakhadiranEskul',
             'riwayatSeni',
         ));
     }
@@ -80,6 +103,7 @@ class EskulSeniController extends Controller
             'entries' => ['required', 'array', 'min:1'],
             'entries.*.siswa_id' => ['required', 'exists:tb_siswa,id'],
             'entries.*.status' => ['required', 'in:Hadir,Izin,Sakit,Alpa'],
+            'entries.*.alasan' => ['nullable', 'string', 'max:500'],
             'entries.*.poin_keaktifan' => ['nullable', 'integer', 'min:0', 'max:100'],
         ]);
 
@@ -99,6 +123,7 @@ class EskulSeniController extends Controller
 
                 $payload = [
                     'status' => $entry['status'],
+                    'alasan' => $entry['status'] === 'Hadir' ? null : ($entry['alasan'] ?? null),
                     'poin_keaktifan' => (int) ($entry['poin_keaktifan'] ?? ($entry['status'] === 'Hadir' ? 10 : 0)),
                 ];
 
@@ -121,7 +146,26 @@ class EskulSeniController extends Controller
         }
 
         return redirect()->route('kegiatan.index', ['tab' => 'eskul', 'rayon_id' => $request->input('rayon_id')])
-            ->with('success', 'Presensi ekstrakurikuler massal berhasil disimpan ('.count($affectedStudentIds).' siswa).');
+            ->with('success', 'Konfirmasi ketidakhadiran ekstrakurikuler berhasil disimpan ('.count($affectedStudentIds).' siswa).');
+    }
+
+    public function downloadEskulAbsencePdf(EskulPresentase $presensi): Response
+    {
+        $presensi->load(['siswa.rayon', 'eskul']);
+        $this->authorizeSiswa($presensi->siswa);
+
+        if ($presensi->status === 'Hadir') {
+            abort(404, 'Bukti PDF hanya tersedia untuk siswa yang tidak hadir.');
+        }
+
+        $pdf = Pdf::loadView('kegiatan.eskul-absence-pdf', compact('presensi'));
+        $filename = sprintf(
+            'bukti-tidak-hadir-%s-%s.pdf',
+            $presensi->siswa->nis,
+            $presensi->sesi_tanggal->format('Y-m-d')
+        );
+
+        return $pdf->download($filename);
     }
 
     public function storeSeniBatch(Request $request, PerkembanganCalculatorService $calculator): RedirectResponse

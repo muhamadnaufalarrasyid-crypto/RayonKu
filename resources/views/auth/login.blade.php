@@ -185,7 +185,7 @@
             </div>
 
             <!-- Demo Quick Fill -->
-            <div class="mt-5 pt-4 border-t border-slate-100">
+            {{-- <div class="mt-5 pt-4 border-t border-slate-100">
                 <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Akun Demo (Klik untuk isi otomatis)</div>
                 <div class="grid grid-cols-2 gap-2 text-xs">
                     <button type="button" onclick="fillDemo('trinov', 'password123')" class="text-left p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200/80 transition">
@@ -197,7 +197,7 @@
                         <div class="text-slate-500 truncate">admin / password123</div>
                     </button>
                 </div>
-            </div>
+            </div> --}}
         </div>
 
         <!-- Footer -->

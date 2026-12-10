@@ -14,6 +14,7 @@ class EskulPresentase extends Model
         'eskul_id',
         'sesi_tanggal',
         'status',
+        'alasan',
         'poin_keaktifan',
     ];
 
